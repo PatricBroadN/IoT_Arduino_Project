@@ -8,7 +8,7 @@ import struct
 
 SERIAL_PORT = "COM5"
 BAUD_RATE = 115200
-EPOCHS = 8
+EPOCHS = 6
 
 TRAIN_DATA = b"IMG!"
 TEST_DATA = b"TEST"

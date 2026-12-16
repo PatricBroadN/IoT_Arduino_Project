@@ -14,7 +14,7 @@ int currentMode = TRAIN_TEST_MODE;
 
 constexpr int IMG_SIDE = 32;
 constexpr int NUM_INPUTS = IMG_SIDE * IMG_SIDE;
-constexpr int NUM_HIDDEN = 16;
+constexpr int NUM_HIDDEN = 32;
 constexpr int NUM_CLASSES = 4;
 
 constexpr int CAM_WIDTH = 160;
