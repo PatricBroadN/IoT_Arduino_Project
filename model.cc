@@ -15,15 +15,15 @@ int currentMode = TRAIN_TEST_MODE;
 constexpr int IMG_SIDE = 32;
 constexpr int NUM_INPUTS = IMG_SIDE * IMG_SIDE;
 constexpr int NUM_HIDDEN = 16;
-constexpr int NUM_CLASSES = 3;
+constexpr int NUM_CLASSES = 4;
 
 constexpr int CAM_WIDTH = 160;
 constexpr int CAM_HEIGHT = 120;
 uint8_t frame_buf[CAM_WIDTH * CAM_HEIGHT];
 
 //This decises confidence level needed for program to output its guess
-constexpr const float CONF_LEVEL_PREDICT = 0.4f;
-constexpr const char* CLASS_NAMES[NUM_CLASSES] = {"apple", "box", "can"};
+constexpr const float CONF_LEVEL_PREDICT = 0.5f;
+constexpr const char* CLASS_NAMES[NUM_CLASSES] = {"apple", "box", "can", "nothing"};
 
 
 
