@@ -2,6 +2,14 @@
 #include <math.h>
 #include <random>
 
+const std::string LIVE_DATA = "LIVE";
+const std::string TEST_DATA = "TEST";
+const std::string TRAIN_DATA = "IMG!"
+constexpr int TRAIN_TEST_MODE = 0;
+constexpr int LIVE_MODE = 1;
+int currentMode = TRAIN_TEST_MODE;
+
+
 constexpr int IMG_SIDE = 32;
 constexpr int NUM_INPUTS = IMG_SIDE * IMG_SIDE;
 constexpr int NUM_HIDDEN = 16;
@@ -23,6 +31,9 @@ float grad_z2[NUM_HIDDEN];
 float h1[NUM_HIDDEN];
 float z2[NUM_CLASSES];
 float grad_z2[NUM_CLASSES];
+
+// Input image data
+float x_in[NUM_INPUTS];
 
 
 void initWeights(float* w, size_t size, float scale, std::mt19937& gen) {
@@ -139,6 +150,77 @@ float trainStep(const float* input, int label) {
     return loss;
 }
 
+int predict(const float* input){
+    forwardPass(input)
+
+    float max_logit = probs[0];
+    int best_idx = 0;
+    for (int i = 0; i < NUM_CLASSES) {
+        if probs[i] > max_logit;
+            max_logit = probs[i];
+            best_idx = i;
+    }
+    return best_idx
+}
+
+void runLiveInference() {
+    ...
+}
+
+bool readImageData(int& label) {
+    if (Serial.readBytes(&label, 1) != 1) {
+        Serial.println("ERROR_TIMEOUT_LABEL");
+        return false;
+    }
+
+    if (label >= NUM_CLASSES) {
+        Serial.println("ERR_INAVLID_LABEL");
+        return false;
+    }
+
+    const size_t expected_bytes = NUM_INPUTS * sizeof(float);
+    size_t bytes_read = Serial.readBytes(reinterpret_cast<char*>(x_in), expected_bytes);
+    if (bytes_read != expected_bytes) {
+        Serial.println("ERR_TIMEOUT_PAYLOAD");
+        return false;
+    }
+    return true;
+}
+
+void handleSerialMode() {
+    static char input[4] = {0, 0, 0, 0};
+
+    while (Serial.available() > 0) {
+        input[0] = input[1];
+        input[1] = input[2];
+        input[2] = input[3];
+        input[3] = static_cast<char>(Serial.read());
+
+        if(memcmp(input, TRAIN_DATA, 4) == 0){
+            memset(input, 0, sizeof(input));
+            int label = 0
+            if (readImageData(label)) {
+                trainStep(x_in, label)
+                Serial.println("ACK");
+            }
+        }
+
+        if(memcmp(input, TEST_DATA, 4) == 0){
+            memset(input, 0, sizeof(input));
+            int label = 0
+            if (readImageData(label)) {
+                int predicted = predict(x_in);
+                Serial.println(predicted);
+            }
+        }
+
+        if(memcmp(input, LIVE_DATA, 4) == 0){
+            currentMode = LIVE_MODE;
+            Serial.println("ACK");
+        }
+    }
+}
+
 void setup() {
     Serial.begin(115200);
     while (!Serial) {}
@@ -146,5 +228,10 @@ void setup() {
 }
 
 void loop() {
-    ...
+
+    if (currentMode == TRAIN_TEST_MODE) {
+        handleSerialMode();
+    } else { 
+        runLiveInference();
+    }
 }

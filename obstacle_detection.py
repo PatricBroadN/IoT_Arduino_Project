@@ -10,8 +10,9 @@ SERIAL_PORT = "COM5"
 BAUD_RATE = 115200
 EPOCHS = 5
 
-MAGIC_TRAIN = b"IMG!"
-MAGIC_EVAL = b"EVL!"
+TRAIN_DATA = b"IMG!"
+TEST_DATA = b"TEST"
+LIVE_DATA = b"LIVE"
 PAYLOAD_FMT = f"<{32*32}f"
 
 transform = transforms.Compose([
@@ -53,14 +54,14 @@ class train_model:
         if self.ser and self.ser.is_open:
             self.ser.close()
 
-    def send_image(self, sample, label, magic):
+    def send_image(self, sample, label, header):
 
         if self.ser is None or not self.ser.is_open:
             raise RuntimeError("Port not open")
 
         sample = np.asarray(sample, dtype=np.float32).flatten()
 
-        header = magic + struct.pack("<B", int(label))
+        header = header + struct.pack("<B", int(label))
         body = struct.pack(PAYLOAD_FMT, *sample.tolist())
 
         self.ser.write(header + body)
@@ -79,7 +80,7 @@ class train_model:
                 rng.shuffle(indices)
 
         for step, idx in enumerate(indices, start=1):
-            ack = self.send_image(X_data[idx], int(y_data[idx]), magic=MAGIC_TRAIN)
+            ack = self.send_image(X_data[idx], int(y_data[idx]), header=TRAIN_DATA)
             if ack != "ACK":
                 raise RuntimeError(
                     f"Epoch {epoch}, image {step}/{n_samples} (index {idx}): "
@@ -87,6 +88,23 @@ class train_model:
                 )
 
         print(f"Epoch {epoch}/{epochs} finished ({n_samples} images were sent).")
+
+    def test_model(self, X_data, y_data):
+        predictions = []
+        correct = 0
+        for step, idx in enumerate(X_data, start=1):
+            predicted_class = self.send_image(X_data[idx], int(y_data[idx]), header=TEST_DATA)
+            predictions.append(predicted_class)
+            if predicted_class == int(y_data[idx]):
+                correct += 1
+
+        accuracy = correct / len(X_data) if len(X_data) > 0 else 0
+        print(f"Test accuracy: {accuracy}")
+
+    def start_live_mode(self):
+        ack = self.send_image([], [], header=LIVE_DATA)
+        if ack != "ACK":
+            raise RuntimeError(f"Live mode error!!!")
 
 
 if __name__ == "__main__":
@@ -96,6 +114,8 @@ if __name__ == "__main__":
     sender.connect()
     print("Starts sending images to the Arduino.")
     sender.train_epochs(X_train, y_train, epochs=EPOCHS, shuffle=True)
+    sender.test_model(X_test, y_test)
     print("Done!")
+    sender.start_live_mode()
   finally:
     sender.close()
