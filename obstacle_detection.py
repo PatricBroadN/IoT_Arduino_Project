@@ -8,7 +8,7 @@ import struct
 
 SERIAL_PORT = "COM5"
 BAUD_RATE = 115200
-EPOCHS = 10
+EPOCHS = 8
 
 TRAIN_DATA = b"IMG!"
 TEST_DATA = b"TEST"
@@ -111,9 +111,21 @@ class train_model:
         print(f"Test accuracy: {accuracy}")
 
     def start_live_mode(self):
-        ack = self.send_image([], [], header=LIVE_DATA)
+        self.ser.write(LIVE_DATA)
+        self.ser.flush()
+        ack = self.ser.readline().decode("utf-8", errors="ignore").strip()
         if ack != "ACK":
-            raise RuntimeError(f"Live mode error!!!")
+            raise RuntimeError(
+             f"Live mode error: expected 'ACK', got '{ack}'"
+        )
+        print("Live inference started!")
+        try:
+            while True:
+                line = self.ser.readline().decode("utf-8", errors="ignore").strip()
+                if line:
+                 print(line)
+        except KeyboardInterrupt:
+            print("\nStopping live inference.")
 
 
 if __name__ == "__main__":

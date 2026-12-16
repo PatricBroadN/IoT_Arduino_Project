@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #undef abs
 #include <math.h>
+#include <Arduino_OV767X.h>
 #include <random>
 
 constexpr const char* LIVE_DATA = "LIVE";
@@ -15,6 +16,16 @@ constexpr int IMG_SIDE = 32;
 constexpr int NUM_INPUTS = IMG_SIDE * IMG_SIDE;
 constexpr int NUM_HIDDEN = 16;
 constexpr int NUM_CLASSES = 3;
+
+constexpr int CAM_WIDTH = 160;
+constexpr int CAM_HEIGHT = 120;
+uint8_t frame_buf[CAM_WIDTH * CAM_HEIGHT];
+
+//This decises confidence level needed for program to output its guess
+constexpr const float CONF_LEVEL_PREDICT = 0.4f;
+constexpr const char* CLASS_NAMES[NUM_CLASSES] = {"apple", "box", "can"};
+
+
 
 constexpr float LEARNING_RATE = 0.01f;
 constexpr unsigned long SERIAL_TIMEOUT_MS = 5000;
@@ -166,6 +177,28 @@ int predict(const float* input){
 }
  
 void runLiveInference() {
+    Camera.readFrame(frame_buf);
+
+    for ( int y= 0; y < IMG_SIDE; y++){
+        int src_y = (y*CAM_HEIGHT) / IMG_SIDE;
+        for(int x = 0; x < IMG_SIDE; x++){
+            int src_x = (x * CAM_WIDTH) / IMG_SIDE;
+            uint8_t pixel = frame_buf[src_y * CAM_WIDTH + src_x];
+            x_in[y * IMG_SIDE + x] = static_cast<float>(pixel) /255.0f;
+        }
+    }
+    int pred = predict(x_in);
+    float confidence = probs[pred];
+
+    if(confidence > CONF_LEVEL_PREDICT){
+        Serial.print("Detected: ");
+        Serial.print(CLASS_NAMES[pred]);
+        Serial.print("( ");
+        Serial.print(confidence * 100.0f, 1);
+        Serial.println("% )");
+    } 
+
+    delay(1000);
 
 }
 
@@ -227,7 +260,14 @@ void setup() {
     Serial.begin(115200);
     Serial.setTimeout(SERIAL_TIMEOUT_MS);
     while (!Serial) {}
-        initAllWeights();
+    
+    initAllWeights();
+
+    if(!Camera.begin(QQVGA, GRAYSCALE, 1)){
+        Serial.println("ERR_CAMERA_NOT_INIT");
+        while(1){}
+    }
+    
 }
 
 void loop() {
