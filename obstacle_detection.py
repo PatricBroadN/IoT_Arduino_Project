@@ -8,7 +8,7 @@ import struct
 
 SERIAL_PORT = "COM5"
 BAUD_RATE = 115200
-EPOCHS = 5
+EPOCHS = 10
 
 TRAIN_DATA = b"IMG!"
 TEST_DATA = b"TEST"
@@ -64,8 +64,15 @@ class train_model:
         header = header + struct.pack("<B", int(label))
         body = struct.pack(PAYLOAD_FMT, *sample.tolist())
 
-        self.ser.write(header + body)
-        self.ser.flush()
+        #self.ser.write(header + body)
+        #self.ser.flush()
+
+        payload = header + body
+        chunk_size = 64
+        for i in range(0, len(payload), chunk_size):
+          self.ser.write(payload[i : i + chunk_size])
+          self.ser.flush()
+          time.sleep(0.002)
 
         response = self.ser.readline().decode("utf-8", errors="ignore").strip()
         return response
@@ -79,23 +86,25 @@ class train_model:
             if shuffle:
                 rng.shuffle(indices)
 
-        for step, idx in enumerate(indices, start=1):
-            ack = self.send_image(X_data[idx], int(y_data[idx]), header=TRAIN_DATA)
-            if ack != "ACK":
-                raise RuntimeError(
-                    f"Epoch {epoch}, image {step}/{n_samples} (index {idx}): "
-                    f"received unexpected response '{ack}' instead of 'ACK'."
-                )
+            for step, idx in enumerate(indices, start=1):
+                ack = self.send_image(X_data[idx], int(y_data[idx]), header=TRAIN_DATA)
+                if ack != "ACK":
+                    raise RuntimeError(
+                        f"Epoch {epoch}, image {step}/{n_samples} (index {idx}): "
+                        f"received unexpected response '{ack}' instead of 'ACK'."
+                    )
 
-        print(f"Epoch {epoch}/{epochs} finished ({n_samples} images were sent).")
+            print(f"Epoch {epoch+1}/{epochs} finished ({n_samples} images were sent).")
 
     def test_model(self, X_data, y_data):
         predictions = []
         correct = 0
-        for step, idx in enumerate(X_data, start=1):
+        for idx in range(len(X_data)):
             predicted_class = self.send_image(X_data[idx], int(y_data[idx]), header=TEST_DATA)
-            predictions.append(predicted_class)
-            if predicted_class == int(y_data[idx]):
+            predicted_int = int(predicted_class)
+            predictions.append(predicted_int)
+
+            if predicted_int == int(y_data[idx]):
                 correct += 1
 
         accuracy = correct / len(X_data) if len(X_data) > 0 else 0

@@ -157,7 +157,7 @@ int predict(const float* input){
     float max_logit = probs[0];
     int best_idx = 0;
     for (int i = 0; i < NUM_CLASSES; ++i) {
-        if (probs[i] > max_logit);
+        if (probs[i] > max_logit)
             max_logit = probs[i];
             best_idx = i;
     }
@@ -224,6 +224,7 @@ void handleSerialMode() {
 
 void setup() {
     Serial.begin(115200);
+    Serial.setTimeout(SERIAL_TIMEOUT_MS);
     while (!Serial) {}
         initAllWeights();
 }
