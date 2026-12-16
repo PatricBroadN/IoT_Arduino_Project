@@ -1,10 +1,11 @@
 #include <Arduino.h>
+#undef abs
 #include <math.h>
 #include <random>
 
-const std::string LIVE_DATA = "LIVE";
-const std::string TEST_DATA = "TEST";
-const std::string TRAIN_DATA = "IMG!"
+constexpr const char* LIVE_DATA = "LIVE";
+constexpr const char* TEST_DATA = "TEST";
+constexpr const char* TRAIN_DATA = "IMG!";
 constexpr int TRAIN_TEST_MODE = 0;
 constexpr int LIVE_MODE = 1;
 int currentMode = TRAIN_TEST_MODE;
@@ -27,7 +28,7 @@ float b2[NUM_CLASSES] = {0.0f};
 // Arrays used during each training step
 float probs[NUM_CLASSES];
 float z1[NUM_HIDDEN];
-float grad_z2[NUM_HIDDEN];
+float grad_z1[NUM_HIDDEN];
 float h1[NUM_HIDDEN];
 float z2[NUM_CLASSES];
 float grad_z2[NUM_CLASSES];
@@ -76,7 +77,7 @@ void forwardPass(const float* input) {
         for (int h = 0; h < NUM_HIDDEN; ++h) {
             sum += w2_row[h] * h1[h]; 
         }
-        z2[c] = sum
+        z2[c] = sum;
         if (sum > max_logit) {
             max_logit = sum;
         }
@@ -97,7 +98,7 @@ void softmax(const float* logits, float max_logit) {
 }
 
 float crossEntropyLoss(int label) {
-    return -logf(probs[label])
+    return -logf(probs[label]);
 }
 
 void backwardPass(int label) {
@@ -117,7 +118,7 @@ void backwardPass(int label) {
     }
 }
 
-void updateWeights() {
+void updateWeights(const float* input) {
     // Updating output layer weights and bias (W2 and b2)
     for (int c = 0; c < NUM_CLASSES; ++c) {
         float grad_out = grad_z2[c];
@@ -146,28 +147,28 @@ float trainStep(const float* input, int label) {
     forwardPass(input);
     float loss = crossEntropyLoss(label);
     backwardPass(label);
-    updateWeights(input, LEARNING_RATE);
+    updateWeights(input);
     return loss;
 }
 
 int predict(const float* input){
-    forwardPass(input)
+    forwardPass(input);
 
     float max_logit = probs[0];
     int best_idx = 0;
-    for (int i = 0; i < NUM_CLASSES) {
-        if probs[i] > max_logit;
+    for (int i = 0; i < NUM_CLASSES; ++i) {
+        if (probs[i] > max_logit);
             max_logit = probs[i];
             best_idx = i;
     }
-    return best_idx
+    return best_idx;
 }
-
+ 
 void runLiveInference() {
-    ...
+
 }
 
-bool readImageData(int& label) {
+bool readImageData(uint8_t& label) {
     if (Serial.readBytes(&label, 1) != 1) {
         Serial.println("ERROR_TIMEOUT_LABEL");
         return false;
@@ -198,16 +199,16 @@ void handleSerialMode() {
 
         if(memcmp(input, TRAIN_DATA, 4) == 0){
             memset(input, 0, sizeof(input));
-            int label = 0
+            uint8_t label = 0;
             if (readImageData(label)) {
-                trainStep(x_in, label)
+                trainStep(x_in, label);
                 Serial.println("ACK");
             }
         }
 
         if(memcmp(input, TEST_DATA, 4) == 0){
             memset(input, 0, sizeof(input));
-            int label = 0
+            uint8_t label = 0;
             if (readImageData(label)) {
                 int predicted = predict(x_in);
                 Serial.println(predicted);
