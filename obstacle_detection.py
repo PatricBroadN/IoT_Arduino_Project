@@ -8,7 +8,7 @@ import struct
 
 SERIAL_PORT = "COM5"
 BAUD_RATE = 115200
-EPOCHS = 8
+EPOCHS = 1
 
 TRAIN_DATA = b"IMG!"
 TEST_DATA = b"TEST"
@@ -117,10 +117,19 @@ class train_model:
         print(f"Test accuracy: {accuracy} \n")
         print(f"Obstacles: {dataset.class_to_idx}")
         print("Accurucy for test data per class: ")
-        print(f"class 0: {correctPerClass[0]}/{totalPerClass[0]}, ie {(correctPerClass[0]/totalPerClass[0])*100} % ")
-        print(f"class 1: {correctPerClass[1]}/{totalPerClass[1]}, ie {(correctPerClass[1]/totalPerClass[1])*100} % ")
-        print(f"class 2: {correctPerClass[2]}/{totalPerClass[2]}, ie {(correctPerClass[2]/totalPerClass[2])*100} % ")
-        print(f"class 3: {correctPerClass[3]}/{totalPerClass[3]}, ie {(correctPerClass[3]/totalPerClass[3])*100} % ")
+        print(f"class (0) apple: {correctPerClass[0]}/{totalPerClass[0]}, ie {(correctPerClass[0]/totalPerClass[0])*100} % ")
+        print(f"class (1) box: {correctPerClass[1]}/{totalPerClass[1]}, ie {(correctPerClass[1]/totalPerClass[1])*100} % ")
+        print(f"class (2) can: {correctPerClass[2]}/{totalPerClass[2]}, ie {(correctPerClass[2]/totalPerClass[2])*100} % ")
+        print(f"class (3) nothing: {correctPerClass[3]}/{totalPerClass[3]}, ie {(correctPerClass[3]/totalPerClass[3])*100} % ")
+
+        #confusion matrix:
+        cm = np.zeros((4, 4), dtype=int)
+        for actual, pred in zip(y_data, predictions):
+         cm[int(actual), int(pred)] += 1
+
+        print("Rows = actual, Cols = predicted (0=apple, 1=box, 2=can, 3=nothing)")
+        print(cm)
+
 
     def start_live_mode(self):
         self.ser.write(LIVE_DATA)
