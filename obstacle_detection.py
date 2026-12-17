@@ -8,7 +8,7 @@ import struct
 
 SERIAL_PORT = "COM5"
 BAUD_RATE = 115200
-EPOCHS = 6
+EPOCHS = 8
 
 TRAIN_DATA = b"IMG!"
 TEST_DATA = b"TEST"
@@ -30,9 +30,10 @@ y = np.array([label for _, label in dataset], dtype=np.int64)
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.20, random_state=42, stratify=y
 )
-X_train, X_val, y_train, y_val = train_test_split(
-    X_train, y_train, test_size=0.25, random_state=42, stratify=y_train
-)
+#If we want to use validation data split:
+#X_train, X_val, y_train, y_val = train_test_split(
+#    X_train, y_train, test_size=0.25, random_state=42, stratify=y_train
+#)
 
 print(f"dimensions of data: {X.shape}")
 
@@ -82,6 +83,7 @@ class train_model:
         n_samples = len(X_data)
 
         for epoch in range(epochs):
+            print(f"Begun training for epoch nbr {epoch + 1}...")
             indices = np.arange(n_samples)
             if shuffle:
                 rng.shuffle(indices)
@@ -98,17 +100,27 @@ class train_model:
 
     def test_model(self, X_data, y_data):
         predictions = []
+        correctPerClass = [0,0,0,0]
+        totalPerClass = [0,0,0,0]
         correct = 0
         for idx in range(len(X_data)):
             predicted_class = self.send_image(X_data[idx], int(y_data[idx]), header=TEST_DATA)
             predicted_int = int(predicted_class)
             predictions.append(predicted_int)
+            totalPerClass[y_data[idx]] += 1
 
             if predicted_int == int(y_data[idx]):
                 correct += 1
+                correctPerClass[predicted_int] += 1
 
         accuracy = correct / len(X_data) if len(X_data) > 0 else 0
-        print(f"Test accuracy: {accuracy}")
+        print(f"Test accuracy: {accuracy} \n")
+        print(f"Obstacles: {dataset.class_to_idx}")
+        print("Accurucy for test data per class: ")
+        print(f"class 0: {correctPerClass[0]}/{totalPerClass[0]}, ie {(correctPerClass[0]/totalPerClass[0])*100} % ")
+        print(f"class 1: {correctPerClass[1]}/{totalPerClass[1]}, ie {(correctPerClass[1]/totalPerClass[1])*100} % ")
+        print(f"class 2: {correctPerClass[2]}/{totalPerClass[2]}, ie {(correctPerClass[2]/totalPerClass[2])*100} % ")
+        print(f"class 3: {correctPerClass[3]}/{totalPerClass[3]}, ie {(correctPerClass[3]/totalPerClass[3])*100} % ")
 
     def start_live_mode(self):
         self.ser.write(LIVE_DATA)
