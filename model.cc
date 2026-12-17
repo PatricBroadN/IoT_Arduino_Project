@@ -1,7 +1,7 @@
 #include <Arduino.h>
 #undef abs
 #include <math.h>
-#include <Arduino_OV767X.h>
+#include <TinyMLShield.h>
 #include <random>
 
 constexpr const char* LIVE_DATA = "LIVE";
@@ -14,15 +14,16 @@ int currentMode = TRAIN_TEST_MODE;
 
 constexpr int IMG_SIDE = 32;
 constexpr int NUM_INPUTS = IMG_SIDE * IMG_SIDE;
-constexpr int NUM_HIDDEN = 32;
+constexpr int NUM_HIDDEN = 16;
 constexpr int NUM_CLASSES = 4;
 
-constexpr int CAM_WIDTH = 160;
-constexpr int CAM_HEIGHT = 120;
-uint8_t frame_buf[CAM_WIDTH * CAM_HEIGHT];
+constexpr int CAM_WIDTH = 176;
+constexpr int CAM_HEIGHT = 144;
+constexpr int CAM_BYTES_PER_PIXEL = 2;
+uint8_t frame_buf[CAM_WIDTH * CAM_HEIGHT * CAM_BYTES_PER_PIXEL];
 
 //This decises confidence level needed for program to output its guess
-constexpr const float CONF_LEVEL_PREDICT = 0.5f;
+constexpr const float CONF_LEVEL_PREDICT = 0.4f;
 constexpr const char* CLASS_NAMES[NUM_CLASSES] = {"apple", "box", "can", "nothing"};
 
 
@@ -178,13 +179,31 @@ int predict(const float* input){
  
 void runLiveInference() {
     Camera.readFrame(frame_buf);
+    //downsamples to img_side*img_side and converts to greyscale
+    for (int y = 0; y < IMG_SIDE; ++y) {
+        int y0 = (y * CAM_HEIGHT) / IMG_SIDE;
+        int y1 = ((y + 1) * CAM_HEIGHT) / IMG_SIDE;
 
-    for ( int y= 0; y < IMG_SIDE; y++){
-        int src_y = (y*CAM_HEIGHT) / IMG_SIDE;
-        for(int x = 0; x < IMG_SIDE; x++){
-            int src_x = (x * CAM_WIDTH) / IMG_SIDE;
-            uint8_t pixel = frame_buf[src_y * CAM_WIDTH + src_x];
-            x_in[y * IMG_SIDE + x] = static_cast<float>(pixel) /255.0f;
+        for (int x = 0; x < IMG_SIDE; ++x) {
+            int x0 = (x * CAM_WIDTH) / IMG_SIDE;
+            int x1 = ((x + 1) * CAM_WIDTH) / IMG_SIDE;
+
+            float sum = 0.0f;
+            int count = 0;
+            for (int sy = y0; sy < y1; ++sy) {
+                for (int sx = x0; sx < x1; ++sx) {
+                    int idx = (sy * CAM_WIDTH + sx) * CAM_BYTES_PER_PIXEL;
+                    uint16_t p = (static_cast<uint16_t>(frame_buf[idx]) << 8) | frame_buf[idx + 1];
+                    float r = static_cast<float>((p >> 11) & 0x1F) / 31.0f;
+                    float g = static_cast<float>((p >> 5) & 0x3F) / 63.0f;
+                    float b = static_cast<float>(p & 0x1F) / 31.0f;
+                    //standard value shift when converting to greyscale
+                    sum += 0.2989f * r + 0.5870f * g + 0.1140f * b;
+                    count++;
+                }
+            }
+
+            x_in[y * IMG_SIDE + x] = sum / static_cast<float>(count);
         }
     }
     int pred = predict(x_in);
@@ -263,7 +282,7 @@ void setup() {
     
     initAllWeights();
 
-    if(!Camera.begin(QQVGA, GRAYSCALE, 1)){
+    if(!Camera.begin(QCIF, RGB565, 1, OV7675)){
         Serial.println("ERR_CAMERA_NOT_INIT");
         while(1){}
     }
