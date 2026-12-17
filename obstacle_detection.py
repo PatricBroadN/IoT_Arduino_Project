@@ -8,16 +8,17 @@ import struct
 
 SERIAL_PORT = "COM5"
 BAUD_RATE = 115200
-EPOCHS = 8
+EPOCHS = 6
+IMG_SIDE = 32
 
 TRAIN_DATA = b"IMG!"
 TEST_DATA = b"TEST"
 LIVE_DATA = b"LIVE"
-PAYLOAD_FMT = f"<{32*32}f"
+PAYLOAD_FMT = f"<{IMG_SIDE*IMG_SIDE}f"
 
 transform = transforms.Compose([
     transforms.Grayscale(num_output_channels=1),
-    transforms.Resize((32, 32)),
+    transforms.Resize((IMG_SIDE, IMG_SIDE)),
     transforms.ToTensor(),
 ])
 
@@ -31,9 +32,9 @@ X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.20, random_state=42, stratify=y
 )
 #If we want to use validation data split:
-#X_train, X_val, y_train, y_val = train_test_split(
-#    X_train, y_train, test_size=0.25, random_state=42, stratify=y_train
-#)
+X_train, X_val, y_train, y_val = train_test_split(
+    X_train, y_train, test_size=0.25, random_state=42, stratify=y_train
+)
 
 print(f"dimensions of data: {X.shape}")
 
@@ -69,7 +70,7 @@ class train_model:
         #self.ser.flush()
 
         payload = header + body
-        chunk_size = 64
+        chunk_size = 512
         for i in range(0, len(payload), chunk_size):
           self.ser.write(payload[i : i + chunk_size])
           self.ser.flush()
@@ -78,26 +79,45 @@ class train_model:
         response = self.ser.readline().decode("utf-8", errors="ignore").strip()
         return response
 
-    def train_epochs(self, X_data, y_data, epochs, shuffle: bool = True):
-        rng = np.random.default_rng(seed=42)
-        n_samples = len(X_data)
+    def evaluate_accuracy(self, X_data, y_data) -> float:
+        if len(X_data) == 0:
+            return 0.0
+        
+        correct = 0
+        for x_sample, y_true in zip(X_data, y_data):
+            pred = self.send_image(x_sample, int(y_true), header=TEST_DATA)
+            try:
+                pred = int(pred)
+            except ValueError as exc:
+                raise RuntimeError(f"ERROR! Response of wrong type '{pred}'") from exc
+            
+            if pred == int(y_true):
+                correct += 1
+        return correct / len(X_data)
 
-        for epoch in range(epochs):
-            print(f"Begun training for epoch nbr {epoch + 1}...")
+    def train_epochs(self, X_train, y_train, X_val, y_val, epochs, shuffle: bool = True):
+        rng = np.random.default_rng(seed=42)
+        n_samples = len(X_train)
+
+        for epoch in range(1, epochs + 1):
             indices = np.arange(n_samples)
             if shuffle:
                 rng.shuffle(indices)
 
+            train_correct = 0
             for step, idx in enumerate(indices, start=1):
-                ack = self.send_image(X_data[idx], int(y_data[idx]), header=TRAIN_DATA)
+                ack = self.send_image(X_train[idx], int(y_train[idx]), header=TRAIN_DATA)
                 if ack != "ACK":
                     raise RuntimeError(
                         f"Epoch {epoch}, image {step}/{n_samples} (index {idx}): "
                         f"received unexpected response '{ack}' instead of 'ACK'."
                     )
 
-            print(f"Epoch {epoch+1}/{epochs} finished ({n_samples} images were sent).")
-
+            train_acc = self.evaluate_accuracy(X_train, y_train)
+            val_acc = self.evaluate_accuracy(X_val, y_val)
+            print(
+                f"Epoch {epoch}/{epochs} | train_acc: {train_acc:.4f} | val_acc: {val_acc:.4f}")
+    
     def test_model(self, X_data, y_data):
         predictions = []
         correctPerClass = [0,0,0,0]
@@ -155,7 +175,7 @@ if __name__ == "__main__":
     print(f"Connects to {SERIAL_PORT}...")
     sender.connect()
     print("Starts sending images to the Arduino.")
-    sender.train_epochs(X_train, y_train, epochs=EPOCHS, shuffle=True)
+    sender.train_epochs(X_train, y_train, X_val, y_val, epochs=EPOCHS, shuffle=True)
     sender.test_model(X_test, y_test)
     print("Done!")
     sender.start_live_mode()
