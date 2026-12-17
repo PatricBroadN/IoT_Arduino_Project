@@ -72,10 +72,10 @@ class train_model:
         payload = header + body
         chunk_size = 512
         for i in range(0, len(payload), chunk_size):
-          self.ser.write(payload[i : i + chunk_size])
-          self.ser.flush()
-          time.sleep(0.002)
+            self.ser.write(payload[i : i + chunk_size])
+            time.sleep(0.002)
 
+        self.ser.flush()
         response = self.ser.readline().decode("utf-8", errors="ignore").strip()
         return response
 
