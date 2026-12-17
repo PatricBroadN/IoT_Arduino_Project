@@ -26,9 +26,8 @@ uint8_t frame_buf[CAM_WIDTH * CAM_HEIGHT * CAM_BYTES_PER_PIXEL];
 constexpr const float CONF_LEVEL_PREDICT = 0.4f;
 constexpr const char* CLASS_NAMES[NUM_CLASSES] = {"apple", "box", "can", "nothing"};
 
-
-
 constexpr float LEARNING_RATE = 0.01f;
+constexpr float WEIGHT_DECAY = 1e-4f;
 constexpr unsigned long SERIAL_TIMEOUT_MS = 5000;
 
 // Weights and biases for two layers
@@ -67,6 +66,18 @@ void initAllWeights() {
     initWeights(W2, NUM_CLASSES * NUM_HIDDEN, scale2, gen);
 }
 
+void softmax(const float* logits, float max_logit) {
+    float sum = 0.0f;
+    for (int i = 0; i < NUM_CLASSES; ++i) {
+        probs[i] = expf(logits[i] - max_logit);
+        sum += probs[i];
+    }
+
+    for (int i = 0; i < NUM_CLASSES; ++i) {
+        probs[i] /= sum;
+    }
+}
+
 void forwardPass(const float* input) {
     // First layer: Input -> hidden
     // Dimensions: NUM_INPUTS -> NUM_HIDDEN
@@ -97,18 +108,6 @@ void forwardPass(const float* input) {
     softmax(z2, max_logit);
 }
 
-void softmax(const float* logits, float max_logit) {
-    float sum = 0.0f;
-    for (int i = 0; i < NUM_CLASSES; ++i) {
-        probs[i] = expf(logits[i] - max_logit);
-        sum += probs[i];
-    }
-
-    for (int i = 0; i < NUM_CLASSES; ++i) {
-        probs[i] /= sum;
-    }
-}
-
 float crossEntropyLoss(int label) {
     return -logf(probs[label]);
 }
@@ -136,7 +135,9 @@ void updateWeights(const float* input) {
         float grad_out = grad_z2[c];
         float* w2_row = &W2[c * NUM_HIDDEN];
         for (int h = 0; h < NUM_HIDDEN; ++h) {
-            w2_row[h] -= LEARNING_RATE * grad_out * h1[h];
+            float w = w2_row[h];
+            float grad_w = grad_out * h1[h] + WEIGHT_DECAY * w;
+            w2_row[h] -= LEARNING_RATE * grad_w;
         }
         b2[c] -= LEARNING_RATE * grad_out;
     }
@@ -149,7 +150,9 @@ void updateWeights(const float* input) {
         }
         float* w1_row = &W1[h * NUM_INPUTS];
         for (int i = 0; i < NUM_INPUTS; ++i) {
-            w1_row[i] -= LEARNING_RATE * grad_hidden * input[i];
+            float w = w1_row[i];
+            float grad_w = grad_hidden * input[i] + WEIGHT_DECAY * w;
+            w1_row[i] -= LEARNING_RATE * grad_w;
         }
         b1[h] -= LEARNING_RATE * grad_hidden;
     }    
